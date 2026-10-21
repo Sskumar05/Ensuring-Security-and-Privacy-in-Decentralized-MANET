@@ -1,0 +1,29 @@
+{
+  "status": "completed",
+  "run_id": "20260930_171225_ddf647e4_10nodes_attack1_3",
+  "nNodes": 10,
+  "csv_path": "C:\\Users\\divya\\OneDrive\\Desktop\\Final year_2026\\Vijay_Batch\\MANET\\Manet_Backend_Code\\simulation\\results\\dynamic\\run_20260930_171225_ddf647e4_10nodes_attack1_3.csv",
+  "xml_path": "C:\\Users\\divya\\OneDrive\\Desktop\\Final year_2026\\Vijay_Batch\\MANET\\Manet_Backend_Code\\simulation\\results\\dynamic\\run_20260930_171225_ddf647e4_10nodes_attack1_3.xml",
+  "trace_csv_path": "C:\\Users\\divya\\OneDrive\\Desktop\\Final year_2026\\Vijay_Batch\\MANET\\Manet_Backend_Code\\simulation\\results\\dynamic\\run_20260930_171225_ddf647e4_10nodes_attack1_3_trace.csv",
+  "route_tr_path": "C:\\Users\\divya\\OneDrive\\Desktop\\Final year_2026\\Vijay_Batch\\MANET\\Manet_Backend_Code\\simulation\\results\\dynamic\\run_20260930_171225_ddf647e4_10nodes_attack1_3_route_p2.tr",
+  "routing_json_path": "C:\\Users\\divya\\OneDrive\\Desktop\\Final year_2026\\Vijay_Batch\\MANET\\Manet_Backend_Code\\simulation\\results\\dynamic\\run_20260930_171225_ddf647e4_10nodes_attack1_3_routing.json",
+  "fl_metrics_path": "C:\\Users\\divya\\OneDrive\\Desktop\\Final year_2026\\Vijay_Batch\\MANET\\Manet_Backend_Code\\simulation\\results\\dynamic\\20260930_171225_ddf647e4_10nodes_attack1_3\\fl\\fl_metrics.json",
+  "baseline_csv_path": "C:\\Users\\divya\\OneDrive\\Desktop\\Final year_2026\\Vijay_Batch\\MANET\\Manet_Backend_Code\\simulation\\results\\dynamic\\20260930_171225_ddf647e4_10nodes_attack1_3\\baseline\\run_20260930_171225_ddf647e4_10nodes_attack1_3_baseline.csv",
+  "baseline_energy_csv_path": "C:\\Users\\divya\\OneDrive\\Desktop\\Final year_2026\\Vijay_Batch\\MANET\\Manet_Backend_Code\\simulation\\results\\dynamic\\20260930_171225_ddf647e4_10nodes_attack1_3\\baseline\\run_20260930_171225_ddf647e4_10nodes_attack1_3_baseline_energy.csv",
+  "energy_csv_path": "C:\\Users\\divya\\OneDrive\\Desktop\\Final year_2026\\Vijay_Batch\\MANET\\Manet_Backend_Code\\simulation\\results\\dynamic\\run_20260930_171225_ddf647e4_10nodes_attack1_3_energy.csv",
+  "error": null,
+  "duration_seconds": 69.5,
+  "attackEnabled": true,
+  "maliciousNodes": [
+    1,
+    3
+  ],
+  "attackerNode": 4,
+  "rng_seed": 8539,
+  "sourceNode": 0,
+  "destNode": 9,
+  "attack_csv_path": "C:\\Users\\divya\\OneDrive\\Desktop\\Final year_ppt-2026\\Vijay_Batch\\MANET\\manet-backend\\simulation\\results\\dynamic\\run_20260923_164711_96c4f728_8nodes_attack3_4.csv",
+  "attack_energy_csv_path": null,
+  "trust_aware_csv_path": "C:\\Users\\divya\\OneDrive\\Desktop\\Final year_ppt-2026\\Vijay_Batch\\MANET\\manet-backend\\simulation\\results\\dynamic\\run_20260923_164711_96c4f728_8nodes_attack3_4_p2.csv",
+  "trust_aware_energy_csv_path": null
+}

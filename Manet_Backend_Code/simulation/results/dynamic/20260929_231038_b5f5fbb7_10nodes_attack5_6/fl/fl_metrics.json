@@ -1,0 +1,132 @@
+{
+    "status": "completed",
+    "num_clients": 3,
+    "num_rounds": 5,
+    "rounds": [
+        {
+            "round": 1,
+            "global_loss": 0.5783518552780151,
+            "global_accuracy": 0.8517241379310345,
+            "clients": [
+                {
+                    "client_id": 0,
+                    "samples": 457,
+                    "local_loss": 0.41144288778305055,
+                    "local_accuracy": 0.838074398249453
+                },
+                {
+                    "client_id": 1,
+                    "samples": 342,
+                    "local_loss": 0.11368735618126184,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 2,
+                    "samples": 361,
+                    "local_loss": 0.49589097665415866,
+                    "local_accuracy": 0.7894736842105263
+                }
+            ]
+        },
+        {
+            "round": 2,
+            "global_loss": 0.47985517978668213,
+            "global_accuracy": 0.8517241379310345,
+            "clients": [
+                {
+                    "client_id": 0,
+                    "samples": 457,
+                    "local_loss": 0.3966577897469203,
+                    "local_accuracy": 0.8358862144420132
+                },
+                {
+                    "client_id": 1,
+                    "samples": 342,
+                    "local_loss": 0.000694262333298363,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 2,
+                    "samples": 361,
+                    "local_loss": 0.47739943779177135,
+                    "local_accuracy": 0.7894736842105263
+                }
+            ]
+        },
+        {
+            "round": 3,
+            "global_loss": 0.4485628306865692,
+            "global_accuracy": 0.8551724137931035,
+            "clients": [
+                {
+                    "client_id": 0,
+                    "samples": 457,
+                    "local_loss": 0.39131343762079873,
+                    "local_accuracy": 0.838074398249453
+                },
+                {
+                    "client_id": 1,
+                    "samples": 342,
+                    "local_loss": 0.0018104873710912577,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 2,
+                    "samples": 361,
+                    "local_loss": 0.4479428794648912,
+                    "local_accuracy": 0.7922437673130194
+                }
+            ]
+        },
+        {
+            "round": 4,
+            "global_loss": 0.4674485921859741,
+            "global_accuracy": 0.8620689655172413,
+            "clients": [
+                {
+                    "client_id": 0,
+                    "samples": 457,
+                    "local_loss": 0.38524041440751816,
+                    "local_accuracy": 0.838074398249453
+                },
+                {
+                    "client_id": 1,
+                    "samples": 342,
+                    "local_loss": 0.0024137795034939063,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 2,
+                    "samples": 361,
+                    "local_loss": 0.43662696455915767,
+                    "local_accuracy": 0.7922437673130194
+                }
+            ]
+        },
+        {
+            "round": 5,
+            "global_loss": 0.43056023120880127,
+            "global_accuracy": 0.8620689655172413,
+            "clients": [
+                {
+                    "client_id": 0,
+                    "samples": 457,
+                    "local_loss": 0.3773476282755534,
+                    "local_accuracy": 0.838074398249453
+                },
+                {
+                    "client_id": 1,
+                    "samples": 342,
+                    "local_loss": 0.0023775097933929202,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 2,
+                    "samples": 361,
+                    "local_loss": 0.46400425045026666,
+                    "local_accuracy": 0.7922437673130194
+                }
+            ]
+        }
+    ]
+}
