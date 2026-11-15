@@ -8,7 +8,10 @@ import {
   RoutingPathResponse,
   NetworkTopologyResponse,
   FLStatus,
-  FLRoundsResponse
+  FLRoundsResponse,
+  HistoryListResponse,
+  HistoryDetailResponse,
+  HistoryTrustResponse
 } from '../types/api';
 
 const API_BASE_URL = 'http://127.0.0.1:8000/api';
@@ -60,3 +63,27 @@ export const fetchDynamicTrust = () => fetchJson<DynamicTrustAnalysis>('/trust/d
 export const fetchFLStatus = () => fetchJson<FLStatus>('/fl/status');
 export const fetchFLRounds = () => fetchJson<FLRoundsResponse>('/fl/rounds');
 export const fetchFLClients = () => fetchJson<any>('/fl/clients');
+
+export const fetchSimulationHistory = (params?: {
+  limit?: number;
+  offset?: number;
+  search?: string;
+  status?: string;
+  nodes?: number;
+}) => {
+  const query = new URLSearchParams();
+  if (params?.limit !== undefined) query.set('limit', params.limit.toString());
+  if (params?.offset !== undefined) query.set('offset', params.offset.toString());
+  if (params?.search) query.set('search', params.search);
+  if (params?.status) query.set('status', params.status);
+  if (params?.nodes) query.set('nodes', params.nodes.toString());
+  const qs = query.toString();
+  return fetchJson<HistoryListResponse>(`/history${qs ? `?${qs}` : ''}`);
+};
+
+export const fetchSimulationHistoryDetail = (runId: string) =>
+  fetchJson<HistoryDetailResponse>(`/history/${encodeURIComponent(runId)}`);
+
+export const fetchSimulationHistoryTrust = (runId: string, limit = 50, offset = 0) =>
+  fetchJson<HistoryTrustResponse>(`/history/${encodeURIComponent(runId)}/trust?limit=${limit}&offset=${offset}`);
+

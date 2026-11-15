@@ -344,13 +344,20 @@ def api_get_dynamic_trust():
             "trace_available":  False,
         }
 
+    if current_simulation.get("trust_analysis"):
+        response = dict(current_simulation["trust_analysis"])
+        response["status"] = "completed"
+        return response
+
     result = get_dynamic_trust_analysis(
         nNodes=current_simulation["nNodes"],
         attackEnabled=current_simulation.get("attackEnabled", False),
         maliciousNodes=current_simulation.get("maliciousNodes", []),
         trace_csv_path=current_simulation.get("trace_csv_path"),
+        persist=False
     )
     result["status"] = "completed"
+    current_simulation["trust_analysis"] = result
     return result
 
 @app.get("/api/ml/metrics")
@@ -436,54 +443,58 @@ def api_get_routing_path():
 @app.get("/api/prevention/summary")
 def get_prevention_summary():
     """
-    Returns a read-only summary of the route recovery and prevention mechanism,
-    derived purely from the latest NS-3 simulation outputs.
+    Returns a strictly read-only summary of the route recovery and prevention mechanism,
+    derived purely from the latest NS-3 simulation outputs without triggering database writes.
     """
     if current_simulation["status"] != "completed":
         return {
             "status": "unavailable",
             "reason": "No completed simulation run available yet."
         }
+
+    # Return cached summary from the controlled simulation completion pipeline if available
+    if current_simulation.get("route_recovery_summary"):
+        return current_simulation["route_recovery_summary"]
         
     n = current_simulation["nNodes"]
     source_node = current_simulation.get("sourceNode", 0)
     dest_node = current_simulation.get("destNode", n - 1)
     
-    # 1. Get Trust Information (Predicted vs Ground Truth)
-    trust_analysis = get_dynamic_trust_analysis(
-        nNodes=n,
-        attackEnabled=current_simulation.get("attackEnabled", False),
-        maliciousNodes=current_simulation.get("maliciousNodes", []),
-        trace_csv_path=current_simulation.get("trace_csv_path"),
-    )
+    # 1. Get Trust Information (Predicted vs Ground Truth) - Strictly Read-Only
+    if current_simulation.get("trust_analysis"):
+        trust_analysis = current_simulation["trust_analysis"]
+    else:
+        trust_analysis = get_dynamic_trust_analysis(
+            nNodes=n,
+            attackEnabled=current_simulation.get("attackEnabled", False),
+            maliciousNodes=current_simulation.get("maliciousNodes", []),
+            trace_csv_path=current_simulation.get("trace_csv_path"),
+            persist=False
+        )
     
     detected_low_trust = []
     trust_scores = {}
     for t in trust_analysis.get("lstm_predictions", []):
         node = t.get("node")
         trust_scores[node] = t.get("predicted_trust_score", t.get("trust_score", 0.0))
-        # If model classified as malicious
         if t.get("predicted_malicious") == 1 or t.get("is_malicious") == 1:
             detected_low_trust.append(node)
             
     # 2. Get Routing Paths
     from app.services.routing_service import get_routing_path
     
-    # Baseline (Pass 1 - attack pass before trust is applied, if available. Otherwise, just original baseline)
-    # The current architecture uses baseline_routing_json_path for clean network,
-    # but the prevention original route should be the path attempted during the attack (which failed).
-    # Since we don't save Pass 1 route trace separately, we'll use the clean baseline route as the "original intended route".
+    attack_routing_path = current_simulation.get("attack_routing_json_path") or current_simulation.get("baseline_routing_json_path")
     original_route_data = get_routing_path(
-        routing_json_path = current_simulation.get("baseline_routing_json_path"),
+        routing_json_path = attack_routing_path,
         nNodes = n,
-        attackEnabled = False,
-        maliciousNodes = [],
+        attackEnabled = current_simulation.get("attackEnabled", False),
+        maliciousNodes = current_simulation.get("maliciousNodes", []),
         run_id = current_simulation.get("run_id"),
         sourceNode = source_node,
-        destNode = dest_node
+        destNode = dest_node,
+        is_attack_route = bool(current_simulation.get("attackEnabled", False))
     )
     
-    # Recovered (Pass 2 - dynamic run)
     recovered_route_data = get_routing_path(
         routing_json_path = current_simulation.get("routing_json_path"),
         nNodes = n,
@@ -491,19 +502,16 @@ def get_prevention_summary():
         maliciousNodes = current_simulation.get("maliciousNodes", []),
         run_id = current_simulation.get("run_id"),
         sourceNode = source_node,
-        destNode = dest_node
+        destNode = dest_node,
+        is_attack_route = False
     )
     
     original_route = original_route_data.get("route", [])
     recovered_route = recovered_route_data.get("route", [])
-    
     recovery_success = recovered_route_data.get("route_available", False)
-    
-    # blocked_or_restricted_nodes includes detected malicious + those outside LAR Request Zone.
-    # We don't parse the LAR stdout right now, so we state the ones explicitly blocked by LSTM.
     blocked_or_restricted_nodes = detected_low_trust.copy()
-    
-    return {
+
+    summary_result = {
         "run_id": current_simulation.get("run_id"),
         "source": source_node,
         "destination": dest_node,
@@ -518,3 +526,141 @@ def get_prevention_summary():
         "trust_threshold": 0.5,
         "routing_method": "AODV-based routing enhanced with a Geographic Request Zone mechanism"
     }
+    current_simulation["route_recovery_summary"] = summary_result
+    return summary_result
+
+
+# =============================================================================
+# SIMULATION HISTORY READ-ONLY APIS (Supabase Database Visibility)
+# =============================================================================
+
+@app.get("/api/history")
+def get_simulation_history(
+    limit: int = 20,
+    offset: int = 0,
+    search: Optional[str] = None,
+    status: Optional[str] = None,
+    nodes: Optional[int] = None
+):
+    """
+    Returns paginated, searchable simulation runs directly from Supabase simulation_runs.
+    Strictly read-only; does not mutate database or run simulations.
+    """
+    from app.services.database_service import db_service
+    if not db_service.is_configured():
+        return {"total": 0, "runs": [], "limit": limit, "offset": offset, "status": "unconfigured"}
+
+    params = [f"limit={min(100, max(1, limit))}", f"offset={max(0, offset)}", "order=created_at.desc"]
+    
+    if search:
+        clean_search = search.strip().replace("'", "").replace('"', "")
+        if clean_search:
+            params.append(f"run_id=ilike.*{clean_search}*")
+            
+    if status:
+        clean_status = status.strip().lower()
+        if clean_status in ("completed", "failed", "running", "idle"):
+            params.append(f"status=eq.{clean_status}")
+            
+    if nodes and nodes > 0:
+        params.append(f"num_nodes=eq.{nodes}")
+
+    query_str = "&".join(params)
+    runs, total = db_service.get_records("simulation_runs", params=query_str, return_count=True)
+    return {
+        "total": total,
+        "runs": runs,
+        "limit": limit,
+        "offset": offset
+    }
+
+
+@app.get("/api/history/{run_id}")
+def get_simulation_run_details(run_id: str):
+    """
+    Returns full details across all tables for a specific simulation run_id from Supabase.
+    Strictly read-only.
+    """
+    from app.services.database_service import db_service
+    if not db_service.is_configured():
+        raise HTTPException(status_code=503, detail="Database service not configured")
+
+    clean_id = run_id.strip()
+    
+    # 1. Parent run
+    runs, _ = db_service.get_records("simulation_runs", params=f"run_id=eq.{clean_id}&limit=1")
+    if not runs:
+        raise HTTPException(status_code=404, detail=f"Simulation run '{clean_id}' not found in database")
+    run_record = runs[0]
+
+    # 2. Network nodes
+    nodes, node_cnt = db_service.get_records("network_nodes", params=f"run_id=eq.{clean_id}&order=node_id.asc&limit=100", return_count=True)
+
+    # 3. Simulation metrics (flows)
+    metrics, metrics_cnt = db_service.get_records("simulation_metrics", params=f"run_id=eq.{clean_id}&order=flow_id.asc&limit=150", return_count=True)
+
+    # 4. Federated learning metrics
+    fl_records, fl_cnt = db_service.get_records("federated_learning_metrics", params=f"run_id=eq.{clean_id}&order=round_number.asc,client_id.asc&limit=100", return_count=True)
+
+    # 5. Trust predictions (sampled first 50 + total count)
+    trust_preds, trust_cnt = db_service.get_records("trust_predictions", params=f"run_id=eq.{clean_id}&order=time_sec.asc,node_id.asc&limit=50", return_count=True)
+
+    # 6. Malicious detections
+    detections, det_cnt = db_service.get_records("malicious_detections", params=f"run_id=eq.{clean_id}&order=node_id.asc&limit=100", return_count=True)
+
+    # 7. Route recovery
+    route_rec, route_cnt = db_service.get_records("route_recovery", params=f"run_id=eq.{clean_id}&limit=10", return_count=True)
+
+    # Calculate FL round count vs total database rows
+    fl_rounds = set(r["round_number"] for r in fl_records) if fl_records else set()
+
+    return {
+        "run_id": clean_id,
+        "run": run_record,
+        "counts": {
+            "network_nodes": node_cnt,
+            "simulation_metrics": metrics_cnt,
+            "federated_learning_metrics": fl_cnt,
+            "federated_learning_rounds": len(fl_rounds),
+            "trust_predictions": trust_cnt,
+            "malicious_detections": det_cnt,
+            "route_recovery": route_cnt,
+            "model_performance": 0
+        },
+        "network_nodes": nodes,
+        "simulation_metrics": metrics,
+        "federated_learning_metrics": fl_records,
+        "trust_predictions_sample": trust_preds,
+        "malicious_detections": detections,
+        "route_recovery": route_rec[0] if route_rec else None,
+        "model_performance_note": "Model performance table is reserved for offline evaluation benchmark datasets"
+    }
+
+
+@app.get("/api/history/{run_id}/trust")
+def get_simulation_trust_predictions(
+    run_id: str,
+    limit: int = 100,
+    offset: int = 0,
+    node_id: Optional[int] = None
+):
+    """
+    Returns paginated trust prediction records for a specific run_id.
+    """
+    from app.services.database_service import db_service
+    if not db_service.is_configured():
+        return {"total": 0, "predictions": [], "limit": limit, "offset": offset}
+
+    params = [f"run_id=eq.{run_id.strip()}", f"limit={min(250, max(1, limit))}", f"offset={max(0, offset)}", "order=time_sec.asc,node_id.asc"]
+    if node_id is not None:
+        params.append(f"node_id=eq.{node_id}")
+
+    preds, total = db_service.get_records("trust_predictions", params="&".join(params), return_count=True)
+    return {
+        "run_id": run_id,
+        "total": total,
+        "predictions": preds,
+        "limit": limit,
+        "offset": offset
+    }
+

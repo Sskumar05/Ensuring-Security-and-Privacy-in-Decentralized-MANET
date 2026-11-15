@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Network, ShieldAlert, Route, BrainCircuit, Activity, Menu, X, PlayCircle, ShieldCheck, Database } from 'lucide-react';
+import { LayoutDashboard, Network, ShieldAlert, Route, BrainCircuit, Activity, Menu, X, PlayCircle, ShieldCheck, Database, LogOut, History } from 'lucide-react';
 
 const NAV_GROUPS = [
   {
@@ -19,7 +19,7 @@ const NAV_GROUPS = [
   {
     title: 'Security',
     items: [
-      { name: 'Trust Analysis', path: '/ml-detection', icon: BrainCircuit },
+      { name: 'Trust Analysis', path: '/trust-analysis', icon: BrainCircuit },
       { name: 'Route Recovery', path: '/route-recovery', icon: Route },
     ]
   },
@@ -28,6 +28,7 @@ const NAV_GROUPS = [
     items: [
       { name: 'Performance Metrics', path: '/performance', icon: Activity },
       { name: 'Federated Learning', path: '/federated-learning', icon: Database },
+      { name: 'Simulation History', path: '/history', icon: History },
     ]
   }
 ];
@@ -38,57 +39,61 @@ const Sidebar = ({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSidebar: ()
       {/* Mobile overlay */}
       {isOpen && (
         <div 
-          className="fixed inset-0 bg-slate-900/60 z-20 lg:hidden backdrop-blur-sm transition-opacity"
+          className="fixed inset-0 bg-[#171B38]/60 z-20 lg:hidden backdrop-blur-sm transition-opacity"
           onClick={toggleSidebar}
         />
       )}
       
       {/* Sidebar container */}
       <aside className={`
-        fixed top-0 left-0 z-30 h-screen bg-[#0f172a] text-slate-300 w-64 border-r border-slate-800
+        fixed top-0 left-0 z-30 h-screen bg-[#171B38] text-slate-300 w-64 border-r border-[#222744]
         transition-transform duration-300 ease-in-out flex flex-col shadow-2xl lg:shadow-none
         ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
       `}>
         {/* Logo area */}
-        <div className="h-16 flex items-center px-6 border-b border-slate-800 shrink-0 bg-[#0f172a]">
-          <div className="flex items-center gap-3 text-white">
-            <div className="bg-cyan-500/20 p-1.5 rounded-lg border border-cyan-500/30">
-              <ShieldCheck className="h-5 w-5 text-cyan-400" />
-            </div>
-            <div>
-              <span className="block font-bold text-[15px] leading-tight tracking-tight text-white">MANET</span>
-              <span className="block text-[10px] font-semibold tracking-wider text-cyan-400 uppercase">Security System</span>
-            </div>
-          </div>
-          <button className="lg:hidden ml-auto text-slate-400 hover:text-white transition-colors p-1" onClick={toggleSidebar}>
+        <div className="h-20 flex items-center justify-center px-4 border-b border-[#222744] shrink-0 bg-[#171B38] relative">
+          <img 
+            src="/assets/manet-logo.png" 
+            alt="MANET Logo" 
+            className="w-full max-w-[200px] h-auto max-h-[64px] object-contain"
+          />
+          <button 
+            className="lg:hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors p-1" 
+            onClick={toggleSidebar}
+            aria-label="Close sidebar"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Navigation */}
-        <div className="flex-1 overflow-y-auto py-6 px-4 space-y-8 scrollbar-thin scrollbar-thumb-slate-700">
+        <div className="flex-1 overflow-y-auto py-6 px-4 space-y-7 scrollbar-thin scrollbar-thumb-slate-800">
           {NAV_GROUPS.map((group, groupIdx) => (
             <div key={groupIdx}>
-              <h3 className="px-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+              <h3 className="px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2.5">
                 {group.title}
               </h3>
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 {group.items.map((item) => (
                   <NavLink
                     key={item.path}
                     to={item.path}
                     className={({ isActive }) => `
-                      flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200
+                      flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-medium transition-all duration-200
                       ${isActive 
-                        ? 'bg-cyan-500/10 text-cyan-400 shadow-[inset_2px_0_0_0_rgba(34,211,238,1)]' 
-                        : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'}
+                        ? 'bg-[#5141C9] text-white shadow-lg shadow-[#5141C9]/30 font-semibold' 
+                        : 'text-slate-300 hover:bg-[#202545] hover:text-white'}
                     `}
                     onClick={() => {
                       if (window.innerWidth < 1024) toggleSidebar();
                     }}
                   >
-                    <item.icon className={`h-4 w-4 ${window.location.pathname === item.path ? 'text-cyan-400' : 'text-slate-500'}`} />
-                    {item.name}
+                    {({ isActive }) => (
+                      <>
+                        <item.icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                        <span>{item.name}</span>
+                      </>
+                    )}
                   </NavLink>
                 ))}
               </div>
@@ -96,11 +101,13 @@ const Sidebar = ({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSidebar: ()
           ))}
         </div>
         
-        {/* Footer info */}
-        <div className="p-5 border-t border-slate-800 bg-slate-900/50">
-          <p className="font-semibold text-slate-300 text-xs mb-1">Final-Year Project</p>
-          <p className="text-[10px] text-slate-500 leading-relaxed">Ensuring Security and Privacy in Decentralized MANETs</p>
-        </div>
+        {/* Footer info / Logout area matching reference */}
+        {/* <div className="p-4 border-t border-[#222744] bg-[#14172E]">
+          <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-[#202545] transition-colors cursor-pointer text-sm font-medium">
+            <LogOut className="h-4 w-4 text-slate-400" />
+            <span>Simulation Session</span>
+          </div>
+        </div> */}
       </aside>
     </>
   );

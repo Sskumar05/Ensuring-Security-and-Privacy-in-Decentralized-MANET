@@ -24,7 +24,9 @@ DYNAMIC_RESULTS_DIR = os.path.join(BASE_DIR, "simulation", "results", "dynamic")
 PARSER_SCRIPT       = os.path.join(BASE_DIR, "simulation", "parse_results.py")
 ROUTE_PARSER_SCRIPT = os.path.join(BASE_DIR, "simulation", "parse_route.py")
 FL_SERVER_SCRIPT    = os.path.join(BASE_DIR, "federated_learning", "fl_server.py")
-PREDICT_SCRIPT      = os.path.join(BASE_DIR, "ml", "predict_trust.py")
+PREDICT_SCRIPT      = os.path.join(BASE_DIR, "test_seed", "predict_trust.py")
+if not os.path.exists(PREDICT_SCRIPT):
+    PREDICT_SCRIPT  = os.path.join(BASE_DIR, "ml", "predict_trust.py")
 
 # ── Concurrency guard ──────────────────────────────────────────────────────
 _sim_lock = threading.Lock()
@@ -43,6 +45,7 @@ default_simulation: dict = {
     "trace_csv_path"   : None,     # NS-3 per-node behaviour trace for LSTM
     "route_tr_path"    : None,     # NS-3 ASCII routing trace (.tr)
     "routing_json_path": None,     # Parsed hop-by-hop routing JSON
+    "attack_routing_json_path": None, # Parsed hop-by-hop attack routing JSON (Pass 1)
     "fl_metrics_path"  : None,     # FL metrics JSON for the current run
     "baseline_csv_path": None,     # Baseline simulation CSV
     "baseline_energy_csv_path": None, # Baseline energy CSV
@@ -152,11 +155,14 @@ def run_simulation(
         trace_filename  = f"run_{run_id}_trace.csv"   # per-node behaviour trace
         route_tr_name   = f"run_{run_id}_route.tr"    # ASCII IP-layer routing trace
         routing_json_fn = f"run_{run_id}_routing.json" # parsed hop-by-hop JSON
+        attack_routing_json_fn = f"run_{run_id}_attack_routing.json"
         xml_win_path    = os.path.join(DYNAMIC_RESULTS_DIR, xml_filename)
         csv_win_path    = os.path.join(DYNAMIC_RESULTS_DIR, csv_filename)
         trace_win_path  = os.path.join(DYNAMIC_RESULTS_DIR, trace_filename)
         route_tr_win    = os.path.join(DYNAMIC_RESULTS_DIR, route_tr_name)
+        route_tr_p1_win = os.path.join(DYNAMIC_RESULTS_DIR, route_tr_name)
         routing_json_win= os.path.join(DYNAMIC_RESULTS_DIR, routing_json_fn)
+        attack_routing_json_win = os.path.join(DYNAMIC_RESULTS_DIR, attack_routing_json_fn)
         # Pass 2 gets its own route trace so it's not overwritten by Pass 1
         route_tr_p2_name = f"run_{run_id}_route_p2.tr"
         route_tr_p2_win  = os.path.join(DYNAMIC_RESULTS_DIR, route_tr_p2_name)
@@ -422,47 +428,49 @@ def run_simulation(
             )
 
         # Record trace path only if NS-3 produced it
-        trace_path_final = trace_win_path if os.path.exists(trace_win_path) else None
-        route_tr_final   = route_tr_win   if os.path.exists(route_tr_win)   else None
+        trace_path_final  = trace_win_path    if os.path.exists(trace_win_path)    else None
+        route_tr_final    = route_tr_win      if os.path.exists(route_tr_win)      else None
+        route_tr_p1_final = route_tr_p1_win   if os.path.exists(route_tr_p1_win)   else None
 
-        # Parse ASCII routing trace → routing_trace.json
-        # Pass malicious node IDs so the parser selects a safe (non-malicious) path
-        # from among all real NS-3 observed paths.
-        #
-        # Two-trace strategy:
-        #   Primary  → P2 trace (trust-aware routing; with corrected trust file,
-        #               AODV actively avoids malicious nodes)
-        #   Fallback → P1 trace (black-hole active; AODV naturally discovers
-        #               alternative routes around the attacker — those may be safe
-        #               paths that are useful when P2 has no safe route)
+        # Parse ASCII routing traces
+        # Step 1: Recovered safe route (P2 preferred when attack is enabled) -> routing.json
+        # Step 2: Original attack route (Pass 1) -> attack_routing.json
         routing_json_final = None
-        if route_tr_final and os.path.exists(ROUTE_PARSER_SCRIPT):
+        attack_routing_json_final = None
+
+        if os.path.exists(ROUTE_PARSER_SCRIPT):
             mal_nodes_csv = ",".join(map(str, malicious_nodes_list)) if attackEnabled and malicious_nodes_list else ""
             topo_json_path = os.path.join(DYNAMIC_RESULTS_DIR, f"run_{run_id}_topology.json")
 
-            def _run_route_parser(tr_path):
+            def _run_route_parser(tr_path, out_json_path, mode="safe"):
                 proc = subprocess.run(
                     [sys.executable, ROUTE_PARSER_SCRIPT,
-                     tr_path, routing_json_win,
+                     tr_path, out_json_path,
                      str(nNodes), str(sourceNode), str(dest_node_val), run_id,
-                     mal_nodes_csv, topo_json_path],
+                     mal_nodes_csv, topo_json_path, mode],
                     capture_output=True, text=True, timeout=60,
                 )
                 return proc
 
-            # Step 1: Parse the primary trace (P2 preferred)
-            p2_proc = _run_route_parser(route_tr_final)
-            if p2_proc.returncode == 0 and os.path.exists(routing_json_win):
-                import json as _j
-                _p2_data = _j.load(open(routing_json_win))
-                p2_safe = _p2_data.get("route_available", False)
-                print(f"[routing] P2 trace: {p2_proc.stdout.strip()}")
-            else:
-                p2_safe = False
-                print(f"[routing] P2 trace warning: {(p2_proc.stderr or p2_proc.stdout or '').strip()[:200]}")
+            # Step 1: Parse the safe recovered trace (P2 preferred)
+            if route_tr_final:
+                p2_proc = _run_route_parser(route_tr_final, routing_json_win, mode="safe")
+                if p2_proc.returncode == 0 and os.path.exists(routing_json_win):
+                    print(f"[routing] P2/safe trace: {p2_proc.stdout.strip()}")
+                else:
+                    print(f"[routing] P2 trace warning: {(p2_proc.stderr or p2_proc.stdout or '').strip()[:200]}")
 
             if os.path.exists(routing_json_win):
                 routing_json_final = routing_json_win
+
+            # Step 2: Parse the attack trace (Pass 1) if attack was enabled
+            if attackEnabled and route_tr_p1_final:
+                p1_proc = _run_route_parser(route_tr_p1_final, attack_routing_json_win, mode="attack")
+                if p1_proc.returncode == 0 and os.path.exists(attack_routing_json_win):
+                    attack_routing_json_final = attack_routing_json_win
+                    print(f"[routing] Pass 1 attack trace: {p1_proc.stdout.strip()}")
+                else:
+                    print(f"[routing] Pass 1 attack trace warning: {(p1_proc.stderr or p1_proc.stdout or '').strip()[:200]}")
 
 
         # Trigger Federated Learning if trace is available
@@ -499,12 +507,314 @@ def run_simulation(
             "trace_csv_path"   : trace_path_final,
             "route_tr_path"    : route_tr_final,
             "routing_json_path": routing_json_final,
+            "attack_routing_json_path": attack_routing_json_final,
             "fl_metrics_path"  : fl_metrics_path_final,
             "baseline_csv_path": baseline_csv_path_final,
             "baseline_energy_csv_path": baseline_energy_path_final,
             "energy_csv_path"  : energy_path_final,
             "duration_seconds" : duration,
         })
+
+        # =========================================================================
+        # CONTROLLED PERSISTENCE PIPELINE (All 8 Stages Explicitly Tracked)
+        # Model A: Authoritative | Model B: Shadow-Only | Bounded Artifact Readiness
+        # =========================================================================
+        persistence_results = {}
+        try:
+            from app.services.database_service import db_service
+            from app.services.artifact_readiness import read_ready_csv, read_ready_json
+
+            if db_service.is_configured():
+                # STAGE 1: simulation_runs (Root Parent)
+                try:
+                    s1_ok = db_service.save_simulation_run({
+                        "run_id": run_id,
+                        "status": "completed",
+                        "nNodes": nNodes,
+                        "attackEnabled": attackEnabled,
+                        "maliciousNodes": malicious_nodes_list,
+                        "sourceNode": sourceNode,
+                        "destNode": dest_node_val,
+                        "simArea": simArea,
+                        "duration_seconds": duration,
+                    })
+                    persistence_results["simulation_runs"] = {
+                        "status": "success" if s1_ok else "failed",
+                        "records": 1 if s1_ok else 0,
+                        "details": "Root simulation_runs record persisted" if s1_ok else "Failed to persist simulation_runs"
+                    }
+                except Exception as s1_e:
+                    persistence_results["simulation_runs"] = {"status": "failed", "records": 0, "details": str(s1_e)}
+
+                # STAGE 2: network_nodes (Bounded Artifact Readiness Check)
+                try:
+                    nodes_data = []
+                    positions = {}
+                    topology_path = os.path.join(DYNAMIC_RESULTS_DIR, f"run_{run_id}_topology.json")
+                    topo_ready, topo_json, topo_msg = read_ready_json(topology_path, timeout=5.0)
+                    if topo_ready and isinstance(topo_json, dict):
+                        positions = topo_json.get("nodes_pos", {})
+
+                    energy_ready, energy_rows, energy_msg = read_ready_csv(
+                        energy_win_path,
+                        required_columns=["node_id", "initial_energy", "remaining_energy", "consumed_energy", "residual_percentage"],
+                        timeout=5.0,
+                        min_rows=1
+                    )
+
+                    if energy_ready and energy_rows:
+                        for r in energy_rows:
+                            nid = int(r["node_id"])
+                            pos = positions.get(str(nid), [None, None])
+                            is_mal = nid in (malicious_nodes_list or [])
+                            role = "Source" if nid == sourceNode else "Destination" if nid == dest_node_val else "Relay"
+                            nodes_data.append({
+                                "node_id": nid,
+                                "ip_address": f"10.1.1.{nid+1}",
+                                "role": role,
+                                "is_malicious": is_mal,
+                                "initial_energy": float(r["initial_energy"]) if r.get("initial_energy") else None,
+                                "remaining_energy": float(r["remaining_energy"]) if r.get("remaining_energy") else None,
+                                "consumed_energy": float(r["consumed_energy"]) if r.get("consumed_energy") else None,
+                                "residual_energy_percent": float(r["residual_percentage"]) if r.get("residual_percentage") else None,
+                                "pos_x": float(pos[0]) if len(pos) > 0 and pos[0] is not None else None,
+                                "pos_y": float(pos[1]) if len(pos) > 1 and pos[1] is not None else None
+                            })
+                    else:
+                        # Fallback topology nodes if energy CSV was not produced
+                        for nid in range(nNodes):
+                            pos = positions.get(str(nid), [None, None])
+                            is_mal = nid in (malicious_nodes_list or [])
+                            role = "Source" if nid == sourceNode else "Destination" if nid == dest_node_val else "Relay"
+                            nodes_data.append({
+                                "node_id": nid,
+                                "ip_address": f"10.1.1.{nid+1}",
+                                "role": role,
+                                "is_malicious": is_mal,
+                                "initial_energy": None,
+                                "remaining_energy": None,
+                                "consumed_energy": None,
+                                "residual_energy_percent": None,
+                                "pos_x": float(pos[0]) if len(pos) > 0 and pos[0] is not None else None,
+                                "pos_y": float(pos[1]) if len(pos) > 1 and pos[1] is not None else None
+                            })
+
+                    if nodes_data:
+                        s2_ok = db_service.save_network_nodes(run_id, nodes_data)
+                        persistence_results["network_nodes"] = {
+                            "status": "success" if s2_ok else "failed",
+                            "records": len(nodes_data) if s2_ok else 0,
+                            "details": f"Persisted {len(nodes_data)} nodes (energy_ready={energy_ready})" if s2_ok else "Failed to persist network_nodes"
+                        }
+                    else:
+                        persistence_results["network_nodes"] = {"status": "failed", "records": 0, "details": "No node records constructed"}
+                except Exception as s2_e:
+                    persistence_results["network_nodes"] = {"status": "failed", "records": 0, "details": str(s2_e)}
+
+                # STAGE 3: simulation_metrics (Bounded Artifact Readiness Check)
+                try:
+                    metrics_ready, metrics_rows, metrics_msg = read_ready_csv(
+                        csv_win_path,
+                        required_columns=["flow_id", "source_addr", "dest_addr", "tx_packets", "rx_packets", "lost_packets", "pdr_percent", "throughput_kbps", "mean_delay_ms"],
+                        timeout=5.0,
+                        min_rows=1
+                    )
+                    if metrics_ready and metrics_rows:
+                        metrics_records = []
+                        for r in metrics_rows:
+                            metrics_records.append({
+                                "flow_id": int(r["flow_id"]),
+                                "source_addr": r["source_addr"],
+                                "dest_addr": r["dest_addr"],
+                                "tx_packets": int(r["tx_packets"]),
+                                "rx_packets": int(r["rx_packets"]),
+                                "lost_packets": int(r["lost_packets"]),
+                                "pdr_percent": float(r["pdr_percent"]),
+                                "throughput_kbps": float(r["throughput_kbps"]),
+                                "mean_delay_ms": float(r["mean_delay_ms"])
+                            })
+                        s3_ok = db_service.save_simulation_metrics(run_id, metrics_records, scenario_type="attack" if attackEnabled else "baseline")
+                        persistence_results["simulation_metrics"] = {
+                            "status": "success" if s3_ok else "failed",
+                            "records": len(metrics_records) if s3_ok else 0,
+                            "details": f"Persisted {len(metrics_records)} flow records" if s3_ok else "Failed to persist simulation_metrics"
+                        }
+                    else:
+                        persistence_results["simulation_metrics"] = {"status": "failed", "records": 0, "details": metrics_msg}
+                except Exception as s3_e:
+                    persistence_results["simulation_metrics"] = {"status": "failed", "records": 0, "details": str(s3_e)}
+
+                # STAGE 4: federated_learning_metrics
+                try:
+                    if fl_metrics_path_final:
+                        fl_ready, fl_json, fl_msg = read_ready_json(fl_metrics_path_final, timeout=5.0)
+                        if fl_ready and isinstance(fl_json, dict):
+                            s4_ok = db_service.save_federated_metrics(run_id, fl_json)
+                            rounds_count = len(fl_json.get("rounds", []))
+                            persistence_results["federated_learning_metrics"] = {
+                                "status": "success" if s4_ok else "failed",
+                                "records": rounds_count if s4_ok else 0,
+                                "details": f"Persisted FL metrics ({rounds_count} rounds)" if s4_ok else "Failed to persist FL metrics"
+                            }
+                        else:
+                            persistence_results["federated_learning_metrics"] = {"status": "failed", "records": 0, "details": fl_msg}
+                    else:
+                        persistence_results["federated_learning_metrics"] = {"status": "skipped", "records": 0, "details": "No FL output generated"}
+                except Exception as s4_e:
+                    persistence_results["federated_learning_metrics"] = {"status": "failed", "records": 0, "details": str(s4_e)}
+
+                # STAGE 5 & 6: trust_predictions & malicious_detections (Model A Authoritative)
+                try:
+                    from app.services.trust_service import get_dynamic_trust_analysis
+                    trust_analysis = get_dynamic_trust_analysis(
+                        nNodes=nNodes,
+                        attackEnabled=attackEnabled,
+                        maliciousNodes=malicious_nodes_list,
+                        trace_csv_path=trace_path_final,
+                        persist=False
+                    )
+                    current_simulation["trust_analysis"] = trust_analysis
+
+                    lstm_preds = trust_analysis.get("lstm_predictions", [])
+                    if lstm_preds:
+                        p_records = []
+                        for p in lstm_preds:
+                            p_records.append({
+                                "node_id": p["node"],
+                                "time_sec": p["time"],
+                                "model_name": "Model A (Centralized)",
+                                "is_authoritative": True,
+                                "trust_score": p["predicted_trust_score"],
+                                "attack_probability": 1.0 - p["predicted_trust_score"],
+                                "predicted_malicious": p["predicted_malicious"]
+                            })
+                        s5_ok = db_service.save_trust_predictions(run_id, p_records, batch_size=250)
+                        persistence_results["trust_predictions"] = {
+                            "status": "success" if s5_ok else "failed",
+                            "records": len(p_records) if s5_ok else 0,
+                            "details": f"Persisted {len(p_records)} sequence predictions (batch_size=250)"
+                        }
+
+                        d_nodes = trust_analysis.get("nodes", [])
+                        d_records = []
+                        for n in d_nodes:
+                            if n.get("predicted_trust_score") is not None:
+                                is_mal = n.get("predicted_malicious", False)
+                                d_records.append({
+                                    "node_id": n["node"],
+                                    "model_name": "Model A (Centralized)",
+                                    "is_authoritative": True,
+                                    "detection_time": None,
+                                    "minimum_trust_score": n.get("minimum_trust_score"),
+                                    "active_average_trust_score": n.get("active_average_trust_score"),
+                                    "latest_trust_score": n.get("latest_trust_score"),
+                                    "is_blacklisted": is_mal,
+                                    "ground_truth_malicious": n.get("ground_truth_malicious", False),
+                                    "detection_result": "Confirmed Attack Event" if is_mal else "Benign"
+                                })
+                        if d_records:
+                            s6_ok = db_service.save_malicious_detections(run_id, d_records)
+                            persistence_results["malicious_detections"] = {
+                                "status": "success" if s6_ok else "failed",
+                                "records": len(d_records) if s6_ok else 0,
+                                "details": f"Persisted {len(d_records)} detection summary records"
+                            }
+                        else:
+                            persistence_results["malicious_detections"] = {"status": "skipped", "records": 0, "details": "No node scores available"}
+                    else:
+                        persistence_results["trust_predictions"] = {"status": "skipped", "records": 0, "details": "No LSTM predictions produced"}
+                        persistence_results["malicious_detections"] = {"status": "skipped", "records": 0, "details": "No LSTM predictions produced"}
+                except Exception as s5_e:
+                    persistence_results["trust_predictions"] = {"status": "failed", "records": 0, "details": str(s5_e)}
+                    persistence_results["malicious_detections"] = {"status": "failed", "records": 0, "details": str(s5_e)}
+
+                # STAGE 7: route_recovery
+                try:
+                    from app.services.routing_service import get_routing_path
+                    attack_routing_path = attack_routing_json_final or current_simulation.get("baseline_routing_json_path")
+                    original_route_data = get_routing_path(
+                        routing_json_path=attack_routing_path,
+                        nNodes=nNodes,
+                        attackEnabled=attackEnabled,
+                        maliciousNodes=malicious_nodes_list,
+                        run_id=run_id,
+                        sourceNode=sourceNode,
+                        destNode=dest_node_val,
+                        is_attack_route=bool(attackEnabled)
+                    )
+                    recovered_route_data = get_routing_path(
+                        routing_json_path=routing_json_final,
+                        nNodes=nNodes,
+                        attackEnabled=attackEnabled,
+                        maliciousNodes=malicious_nodes_list,
+                        run_id=run_id,
+                        sourceNode=sourceNode,
+                        destNode=dest_node_val,
+                        is_attack_route=False
+                    )
+                    original_route = original_route_data.get("route", [])
+                    recovered_route = recovered_route_data.get("route", [])
+                    recovery_success = recovered_route_data.get("route_available", False)
+
+                    detected_low_trust = []
+                    trust_scores = {}
+                    if "trust_analysis" in current_simulation:
+                        for t in current_simulation["trust_analysis"].get("lstm_predictions", []):
+                            node = t.get("node")
+                            trust_scores[node] = t.get("predicted_trust_score", t.get("trust_score", 0.0))
+                            if t.get("predicted_malicious") == 1 or t.get("is_malicious") == 1:
+                                detected_low_trust.append(node)
+
+                    route_summary = {
+                        "run_id": run_id,
+                        "source": sourceNode,
+                        "destination": dest_node_val,
+                        "detected_low_trust_nodes": detected_low_trust,
+                        "blocked_or_restricted_nodes": detected_low_trust.copy(),
+                        "original_route": original_route,
+                        "recovered_route": recovered_route,
+                        "original_hop_count": len(original_route) - 1 if len(original_route) > 0 else 0,
+                        "recovered_hop_count": len(recovered_route) - 1 if len(recovered_route) > 0 else 0,
+                        "recovery_success": recovery_success,
+                        "trust_scores": trust_scores,
+                        "trust_threshold": 0.5,
+                        "routing_method": "AODV-based routing enhanced with a Geographic Request Zone mechanism"
+                    }
+                    current_simulation["route_recovery_summary"] = route_summary
+
+                    s7_ok = db_service.save_route_recovery(run_id, {
+                        "recovery_attempt": "primary",
+                        "recovery_phase": "p2_detour",
+                        "model_name": "Model A (Centralized)",
+                        "source": sourceNode,
+                        "destination": dest_node_val,
+                        "original_route": original_route,
+                        "recovered_route": recovered_route,
+                        "original_hop_count": len(original_route) - 1 if len(original_route) > 0 else 0,
+                        "recovered_hop_count": len(recovered_route) - 1 if len(recovered_route) > 0 else 0,
+                        "blocked_or_restricted_nodes": detected_low_trust.copy(),
+                        "recovery_success": recovery_success,
+                        "protocol": "AODV-LAR"
+                    })
+                    persistence_results["route_recovery"] = {
+                        "status": "success" if s7_ok else "failed",
+                        "records": 1 if s7_ok else 0,
+                        "details": "Persisted route recovery record" if s7_ok else "Failed to persist route recovery"
+                    }
+                except Exception as s7_e:
+                    persistence_results["route_recovery"] = {"status": "failed", "records": 0, "details": str(s7_e)}
+
+                # STAGE 8: model_performance (Explicitly marked as skipped for live simulation runs)
+                persistence_results["model_performance"] = {
+                    "status": "skipped",
+                    "records": 0,
+                    "details": "Model performance table is reserved for offline evaluation dataset benchmarks"
+                }
+
+                current_simulation["persistence_status"] = persistence_results
+                print(f"[simulation_runner] Persistence Pipeline Results: {json.dumps(persistence_results, indent=2)}")
+        except Exception as db_e:
+            print(f"[simulation_runner] Persistence pipeline notice: {db_e}")
 
         return {
             "run_id"           : run_id,

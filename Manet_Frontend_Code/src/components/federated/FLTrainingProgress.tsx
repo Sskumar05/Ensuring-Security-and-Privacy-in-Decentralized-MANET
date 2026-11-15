@@ -9,29 +9,29 @@ const FLTrainingProgress = ({ rounds }: { rounds: any[] }) => {
   const finalLoss = rounds[rounds.length - 1]?.global_loss || 0;
 
   return (
-    <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 lg:col-span-2">
+    <div className="bg-white p-6 rounded-2xl shadow-[0_2px_12px_rgba(37,42,66,0.03)] border border-[#E8EAF2] lg:col-span-2">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
         <div className="flex items-center gap-3">
-          <div className="bg-blue-50 border border-blue-100 p-2 rounded-xl">
-            <Network className="w-5 h-5 text-blue-600" />
+          <div className="bg-[#EEF2FF] border border-[#E0E7FF] p-2 rounded-xl">
+            <Network className="w-5 h-5 text-[#5141C9]" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-800">Global Model Convergence</h2>
-            <p className="text-xs text-slate-400">Training performance across federated clients</p>
+            <h2 className="text-lg font-bold text-[#252A42]">Global Model Convergence</h2>
+            <p className="text-xs text-[#777B8C]">Training performance across federated clients</p>
           </div>
         </div>
-        <div className="flex items-center gap-4 mt-3 sm:mt-0 text-sm font-semibold text-slate-600">
-          <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Accuracy</div>
-          <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-500"></span> Loss</div>
+        <div className="flex items-center gap-4 mt-3 sm:mt-0 text-sm font-semibold text-[#777B8C]">
+          <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#5141C9]"></span> Accuracy</div>
+          <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#D92D41]"></span> Loss</div>
         </div>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Accuracy Chart */}
-        <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-100">
+        <div className="bg-[#F5F6FC] p-4 rounded-xl border border-[#E8EAF2]">
           <div className="flex justify-between items-center mb-4">
-            <h3 className="text-sm font-bold text-slate-800">Model Convergence (Accuracy)</h3>
-            <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 border border-emerald-100 text-emerald-600 text-xs font-bold">
+            <h3 className="text-sm font-bold text-[#252A42]">Model Convergence (Accuracy)</h3>
+            <div className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#E6F7EF] border border-[#B7EBD0] text-[#0D824B] text-xs font-bold">
               <ArrowUp className="w-3 h-3" /> {(finalAccuracy).toFixed(2)}
             </div>
           </div>
@@ -40,30 +40,30 @@ const FLTrainingProgress = ({ rounds }: { rounds: any[] }) => {
               <AreaChart data={rounds} margin={{ top: 5, right: 10, left: -25, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorAcc" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2}/>
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#5141C9" stopOpacity={0.25}/>
+                    <stop offset="95%" stopColor="#5141C9" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="round" label={{ value: 'Training Rounds', position: 'insideBottom', offset: -5 }} tick={{fill: '#94a3b8', fontSize: 11}} tickLine={false} axisLine={{stroke: '#e2e8f0'}} />
-                <YAxis domain={[0, 1]} tick={{fill: '#94a3b8', fontSize: 11}} tickLine={false} axisLine={false} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E8EAF2" />
+                <XAxis dataKey="round" label={{ value: 'Training Rounds', position: 'insideBottom', offset: -5 }} tick={{fill: '#777B8C', fontSize: 11}} tickLine={false} axisLine={{stroke: '#E8EAF2'}} />
+                <YAxis domain={[0, 1]} tick={{fill: '#777B8C', fontSize: 11}} tickLine={false} axisLine={false} />
                 <Tooltip 
                   formatter={(val: any) => typeof val === 'number' ? [val.toFixed(3), 'Accuracy'] : [val, 'Accuracy']}
-                  contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
+                  contentStyle={{borderRadius: '8px', border: '1px solid #E8EAF2', boxShadow: '0 4px 12px rgba(37,42,66,0.06)'}}
                 />
-                <Area type="monotone" dataKey="global_accuracy" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorAcc)" dot={{r:3, fill:'#3b82f6', strokeWidth:2, stroke:'#fff'}} activeDot={{r:5, strokeWidth:0}} />
+                <Area type="monotone" dataKey="global_accuracy" stroke="#5141C9" strokeWidth={2} fillOpacity={1} fill="url(#colorAcc)" dot={{r:3, fill:'#5141C9', strokeWidth:2, stroke:'#fff'}} activeDot={{r:5, strokeWidth:0}} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         {/* Loss Chart */}
-        <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-100">
+        <div className="bg-[#F5F6FC] p-4 rounded-xl border border-[#E8EAF2]">
           <div className="flex justify-between items-center mb-4">
-            <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-              <Activity className="w-4 h-4 text-slate-400" /> Model Convergence (Loss)
+            <h3 className="text-sm font-bold text-[#252A42] flex items-center gap-1.5">
+              <Activity className="w-4 h-4 text-[#777B8C]" /> Model Convergence (Loss)
             </h3>
-            <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 border border-emerald-100 text-emerald-600 text-xs font-bold">
+            <div className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#E6F7EF] border border-[#B7EBD0] text-[#0D824B] text-xs font-bold">
               <ArrowDown className="w-3 h-3" /> {(finalLoss).toFixed(2)}
             </div>
           </div>
@@ -72,18 +72,18 @@ const FLTrainingProgress = ({ rounds }: { rounds: any[] }) => {
               <AreaChart data={rounds} margin={{ top: 5, right: 10, left: -25, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorLoss" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#ef4444" stopOpacity={0.2}/>
-                    <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#D92D41" stopOpacity={0.25}/>
+                    <stop offset="95%" stopColor="#D92D41" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="round" label={{ value: 'Training Rounds', position: 'insideBottom', offset: -5 }} tick={{fill: '#94a3b8', fontSize: 11}} tickLine={false} axisLine={{stroke: '#e2e8f0'}} />
-                <YAxis tick={{fill: '#94a3b8', fontSize: 11}} tickLine={false} axisLine={false} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E8EAF2" />
+                <XAxis dataKey="round" label={{ value: 'Training Rounds', position: 'insideBottom', offset: -5 }} tick={{fill: '#777B8C', fontSize: 11}} tickLine={false} axisLine={{stroke: '#E8EAF2'}} />
+                <YAxis tick={{fill: '#777B8C', fontSize: 11}} tickLine={false} axisLine={false} />
                 <Tooltip 
                   formatter={(val: any) => typeof val === 'number' ? [val.toFixed(4), 'Loss'] : [val, 'Loss']}
-                  contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
+                  contentStyle={{borderRadius: '8px', border: '1px solid #E8EAF2', boxShadow: '0 4px 12px rgba(37,42,66,0.06)'}}
                 />
-                <Area type="monotone" dataKey="global_loss" stroke="#ef4444" strokeWidth={2} fillOpacity={1} fill="url(#colorLoss)" dot={{r:3, fill:'#ef4444', strokeWidth:2, stroke:'#fff'}} activeDot={{r:5, strokeWidth:0}} />
+                <Area type="monotone" dataKey="global_loss" stroke="#D92D41" strokeWidth={2} fillOpacity={1} fill="url(#colorLoss)" dot={{r:3, fill:'#D92D41', strokeWidth:2, stroke:'#fff'}} activeDot={{r:5, strokeWidth:0}} />
               </AreaChart>
             </ResponsiveContainer>
           </div>

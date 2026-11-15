@@ -148,3 +148,57 @@ export interface FLRoundMetrics {
 export interface FLRoundsResponse {
   rounds: FLRoundMetrics[];
 }
+
+export interface HistoryRunSummary {
+  run_id: string;
+  status: string;
+  num_nodes: number;
+  attack_enabled: boolean;
+  attacker_nodes: number[];
+  source_node: number;
+  destination_node: number;
+  sim_area: string;
+  mobility_model: string;
+  routing_protocol: string;
+  duration_seconds: number;
+  config: any;
+  created_at: string;
+}
+
+export interface HistoryListResponse {
+  total: number;
+  runs: HistoryRunSummary[];
+  limit: number;
+  offset: number;
+}
+
+export interface HistoryDetailResponse {
+  run_id: string;
+  run: HistoryRunSummary;
+  counts: {
+    network_nodes: number;
+    simulation_metrics: number;
+    federated_learning_metrics: number;
+    federated_learning_rounds: number;
+    trust_predictions: number;
+    malicious_detections: number;
+    route_recovery: number;
+    model_performance: number;
+  };
+  network_nodes: any[];
+  simulation_metrics: any[];
+  federated_learning_metrics: any[];
+  trust_predictions_sample: any[];
+  malicious_detections: any[];
+  route_recovery: any | null;
+  model_performance_note: string;
+}
+
+export interface HistoryTrustResponse {
+  run_id: string;
+  total: number;
+  limit: number;
+  offset: number;
+  predictions: any[];
+}
+

@@ -16,6 +16,7 @@ def get_routing_path(
     run_id: Optional[str],
     sourceNode: int = 0,
     destNode: Optional[int] = None,
+    is_attack_route: bool = False,
 ) -> Dict[str, Any]:
     """
     Load the routing trace JSON and add attack context.
@@ -89,7 +90,8 @@ def get_routing_path(
             "hop_count":          0,
             "note":               msg,
             "route_nodes":        [],
-            "status":             "no_safe_route"
+            "route":              [],
+            "status":             "no_route" if is_attack_route else "no_safe_route"
         })
         print(f"[ROUTING DEBUG] Final route validation = FAIL ({msg})")
         return base
@@ -101,16 +103,16 @@ def get_routing_path(
         if nodes_in_route[0] != sourceNode:
             return _fail_route("Source node is not the first hop")
             
-        # 2. destination in route
-        if nodes_in_route[-1] != dest_node_val:
+        # 2. destination in route (only required for safe/completed route, not dropped attack route)
+        if not is_attack_route and nodes_in_route[-1] != dest_node_val:
             return _fail_route("Destination node is not the last hop")
             
         # 3. length >= 2
         if len(nodes_in_route) < 2:
             return _fail_route("Route length is less than 2")
             
-        # 4. no malicious nodes
-        if attackEnabled and maliciousNodes:
+        # 4. no malicious nodes (only enforced for safe route, attack route explicitly involves them)
+        if not is_attack_route and attackEnabled and maliciousNodes:
             mal_set = set(maliciousNodes)
             for node in nodes_in_route:
                 if node in mal_set:
@@ -148,11 +150,13 @@ def get_routing_path(
             return _fail_route("Route belongs to a different simulation run")
 
         base["route_nodes"] = nodes_in_route
-        base["status"] = "safe_route_found"
+        base["route"] = [f"10.1.1.{n + 1}" for n in nodes_in_route]
+        base["status"] = "attack_route_found" if is_attack_route else "safe_route_found"
         print(f"[ROUTING DEBUG] Final route validation = PASS")
     else:
         # No route available
         base["route_nodes"] = []
-        base["status"] = "no_safe_route"
+        base["route"] = []
+        base["status"] = "no_route" if is_attack_route else "no_safe_route"
 
     return base

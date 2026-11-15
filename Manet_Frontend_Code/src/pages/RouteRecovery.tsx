@@ -1,20 +1,21 @@
-import React, { useState, useEffect } from 'react';
-import { Route, AlertTriangle, ArrowRight, ShieldCheck, CheckCircle, Network, XCircle } from 'lucide-react';
+import React from 'react';
+import { 
+  Network, ShieldAlert, ShieldCheck, AlertTriangle, 
+  ArrowRight, CheckCircle, XCircle, Info, Compass, Layers 
+} from 'lucide-react';
 import { useSimulation } from '../context/SimulationContext';
 
 const RouteRecovery = () => {
-  const { topology, prevention: summary, route: routeData, loading } = useSimulation();
+  const { route: routeData, prevention: summary, topology, loading } = useSimulation();
 
-  if (loading) return <div className="p-10 text-slate-500">Loading Route Recovery Data...</div>;
-  
-  if (!summary || summary.status === 'unavailable' || !topology) {
+  if (loading) return <div className="p-10 text-[#777B8C] text-center font-medium">Loading Route Recovery Analytics...</div>;
+
+  if (!summary || !topology) {
     return (
-      <div className="p-10 text-center max-w-2xl mx-auto">
-        <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto mb-4" />
-        <h2 className="text-xl font-bold text-slate-800">No Route Recovery Data Available</h2>
-        <p className="text-slate-500 mt-2">
-          Run a simulation to generate prevention and route recovery data.
-        </p>
+      <div className="p-10 text-center max-w-2xl mx-auto bg-white rounded-2xl border border-[#E8EAF2] shadow-[0_2px_12px_rgba(37,42,66,0.03)] mt-8">
+        <AlertTriangle className="w-12 h-12 text-[#B45309] mx-auto mb-4" />
+        <h2 className="text-xl font-bold text-[#252A42]">No Route Data Available</h2>
+        <p className="text-[#777B8C] mt-2 text-sm">Run a simulation with malicious nodes to view route recovery metrics.</p>
       </div>
     );
   }
@@ -24,24 +25,20 @@ const RouteRecovery = () => {
   const destNode = routeData?.destination_node ?? summary.destination;
   
   // STRICT FRONTEND VALIDATION
-  // The frontend must NEVER invent, modify, hide, or replace the route returned by the backend.
-  // Do not use Pass 1 route (summary.recovered_route) as a fallback.
   let activeRoute: number[] = [];
-  
   if (routeData && routeData.route_nodes && routeData.route_nodes.length >= 2) {
     const rNodes = routeData.route_nodes;
     const malNodes = routeData.maliciousNodes || [];
     
     // Mandatory invariant: set(route) ∩ set(maliciousNodes) == empty
     const hasMalicious = rNodes.some(n => malNodes.includes(n));
-    
     if (rNodes[0] === sourceNode && rNodes[rNodes.length - 1] === destNode && !hasMalicious && routeData.status === "safe_route_found") {
       activeRoute = rNodes;
     }
   }
   
   const originalRoute = summary.original_route && summary.original_route.length > 0
-    ? summary.original_route.map((r: any) => parseInt(r.split('.').pop() || '0') - 1)
+    ? summary.original_route.map((r: any) => typeof r === 'number' ? r : parseInt(r.toString().split('.').pop() || '0') - 1)
     : [];
 
   const isSuccessful = activeRoute.length > 0;
@@ -58,9 +55,9 @@ const RouteRecovery = () => {
   }: any) => {
     if (!positions || Object.keys(positions).length === 0) {
       return (
-        <div className="bg-slate-50 border border-slate-100 rounded-xl p-8 text-center flex flex-col items-center justify-center h-64">
-          <XCircle className="w-8 h-8 text-slate-300 mb-2" />
-          <p className="text-sm font-semibold text-slate-500">{title} unavailable</p>
+        <div className="bg-[#F5F6FC] border border-[#E8EAF2] rounded-xl p-8 text-center flex flex-col items-center justify-center h-64">
+          <XCircle className="w-8 h-8 text-[#777B8C] mb-2" />
+          <p className="text-sm font-semibold text-[#777B8C]">{title} unavailable</p>
         </div>
       );
     }
@@ -105,16 +102,23 @@ const RouteRecovery = () => {
 
     return (
       <div>
-        <div className="mb-4">
-          <h3 className="text-sm font-bold text-slate-800">{title}</h3>
-          <p className="text-xs text-slate-500">{subtitle}</p>
+        <div className="mb-3.5 flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-bold text-[#252A42]">{title}</h3>
+            <p className="text-xs text-[#777B8C]">{subtitle}</p>
+          </div>
+          <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+            isRecovered ? "bg-[#E6F7EF] border-[#B7EBD0] text-[#0D824B]" : "bg-[#EEF2FF] border-[#E0E7FF] text-[#5141C9]"
+          }`}>
+            {isRecovered ? "Trust-Enforced" : "Initial Route"}
+          </span>
         </div>
         
-        <div className="relative w-full h-64 bg-slate-50/50 rounded-xl border border-slate-100 overflow-hidden shadow-inner">
+        <div className="relative w-full h-64 bg-[#F5F6FC] rounded-xl border border-[#E8EAF2] overflow-hidden">
           <div className="absolute inset-0" style={{
-            backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
+            backgroundImage: 'radial-gradient(#CBD5E1 1px, transparent 1px)',
             backgroundSize: '20px 20px',
-            opacity: 0.5
+            opacity: 0.6
           }}></div>
 
           <svg className="absolute inset-0 w-full h-full pointer-events-none">
@@ -145,7 +149,7 @@ const RouteRecovery = () => {
                   key={idx} 
                   x1={`${posU.x}%`} y1={`${posU.y}%`} 
                   x2={`${posV.x}%`} y2={`${posV.y}%`} 
-                  stroke={inPath ? (isRecovered ? "#10b981" : "#3b82f6") : "#cbd5e1"} 
+                  stroke={inPath ? (isRecovered ? "#0D824B" : "#5141C9") : "#CBD5E1"} 
                   strokeWidth={inPath ? "2.5" : "1.5"}
                   strokeDasharray={inPath ? "none" : "4 4"}
                   opacity={inPath ? 1 : 0.6}
@@ -162,22 +166,22 @@ const RouteRecovery = () => {
             const isSrc = node.id === sourceNode;
             const isDst = node.id === destNode;
             
-            let ringColor = "border-slate-300";
+            let ringColor = "border-[#E8EAF2]";
             let bgColor = "bg-white";
-            let dotColor = "bg-slate-400";
+            let dotColor = "bg-[#777B8C]";
             
             if (isRestricted) {
-              ringColor = "border-red-400";
-              bgColor = "bg-red-50";
-              dotColor = "bg-red-500";
+              ringColor = "border-[#F8BCC3]";
+              bgColor = "bg-[#FCEAEC]";
+              dotColor = "bg-[#D92D41]";
             } else if (isSrc) {
-              ringColor = "border-blue-400";
-              bgColor = "bg-blue-50";
-              dotColor = "bg-blue-500";
+              ringColor = "border-[#5141C9]/30";
+              bgColor = "bg-[#EEF2FF]";
+              dotColor = "bg-[#5141C9]";
             } else if (isDst) {
-              ringColor = "border-emerald-400";
-              bgColor = "bg-emerald-50";
-              dotColor = "bg-emerald-500";
+              ringColor = "border-[#B7EBD0]";
+              bgColor = "bg-[#E6F7EF]";
+              dotColor = "bg-[#0D824B]";
             }
 
             return (
@@ -187,9 +191,9 @@ const RouteRecovery = () => {
                 style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
               >
                 <div className="absolute -top-5 opacity-90 whitespace-nowrap">
-                  <p className="font-bold text-slate-700 text-[9px]">Node {node.id}</p>
+                  <p className="font-bold text-[#252A42] text-[9px]">Node {node.id}</p>
                 </div>
-                <div className={`w-6 h-6 rounded-full flex items-center justify-center border-2 shadow-sm z-10 ${ringColor} ${bgColor}`}>
+                <div className={`w-6 h-6 rounded-full flex items-center justify-center border-2 shadow-xs z-10 ${ringColor} ${bgColor}`}>
                   <div className={`w-1.5 h-1.5 rounded-full ${dotColor}`}></div>
                 </div>
               </div>
@@ -201,75 +205,93 @@ const RouteRecovery = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
+    <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-in fade-in duration-300">
+      
       {/* Header */}
-      <div>
-        <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-          <Network className="w-8 h-8 text-blue-600" />
-          Route Recovery
-        </h1>
-        <p className="text-slate-500 mt-1 font-medium pl-11">AODV-based routing with Geographic Request Zone</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#252A42] tracking-tight">Route Recovery & Geographic Zone Analysis</h1>
+          <p className="text-[#777B8C] mt-1 text-sm font-normal">AODV reactive routing with Location-Aided Routing (LAR) Request Zones and malicious node quarantine</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#E8EAF2] text-xs font-semibold text-[#252A42] shadow-xs">
+            <Compass className="w-4 h-4 text-[#5141C9]" />
+            <span>Geographic Zone Active</span>
+          </div>
+        </div>
       </div>
 
-      {/* Top Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-3 gap-4 items-start">
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col h-full">
-          <div className="flex items-center gap-2 mb-2">
-            <div className={`p-1.5 rounded-lg ${isSuccessful ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-500'}`}>
-              <Route className="w-4 h-4" />
-            </div>
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Route Status</p>
+      {/* Top 4 KPI Cards matching reference */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="bg-white rounded-2xl border border-[#E8EAF2] shadow-[0_2px_12px_rgba(37,42,66,0.03)] p-5.5 flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold text-[#777B8C] uppercase tracking-wider mb-2">Total Topology Nodes</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#252A42] tracking-tight font-mono mb-2">{summary.total_nodes ?? topology.nodes.length}</p>
+            <span className="text-xs text-[#777B8C] font-medium">simulated ad-hoc network</span>
           </div>
-          <p className={`text-xl font-black tracking-tight ${isSuccessful ? 'text-emerald-600' : 'text-slate-700'}`}>
-            {isSuccessful ? "Successful" : "Unavailable"}
-          </p>
-          <p className="text-xs text-slate-400 mt-1">{isSuccessful ? "Route found and established" : "No active route"}</p>
+          <div className="w-12 h-12 rounded-2xl shrink-0 flex items-center justify-center bg-[#EEF2FF] text-[#5141C9]">
+            <Network className="w-5 h-5" />
+          </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col h-full">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="p-1.5 rounded-lg bg-blue-100 text-blue-600">
-              <Network className="w-4 h-4" />
-            </div>
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Source → Destination</p>
+        <div className="bg-white rounded-2xl border border-[#E8EAF2] shadow-[0_2px_12px_rgba(37,42,66,0.03)] p-5.5 flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold text-[#777B8C] uppercase tracking-wider mb-2">Malicious Excluded</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#D92D41] tracking-tight font-mono mb-2">{summary.malicious_nodes_count ?? 0}</p>
+            <span className="text-xs text-[#777B8C] font-medium">isolated from routing table</span>
           </div>
-          <p className="text-xl font-black tracking-tight text-slate-800">
-            Node {sourceNode ?? '?'} → Node {destNode ?? '?'}
-          </p>
-          <p className="text-xs text-slate-400 mt-1">Active route bounds</p>
+          <div className="w-12 h-12 rounded-2xl shrink-0 flex items-center justify-center bg-[#FCEAEC] text-[#D92D41]">
+            <ShieldAlert className="w-5 h-5" />
+          </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col h-full">
-          <div className="flex items-center gap-2 mb-2">
-            <div className={`p-1.5 rounded-lg ${summary.recovery_success ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-500'}`}>
-              <ShieldCheck className="w-4 h-4" />
-            </div>
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Recovery Status</p>
+        <div className="bg-white rounded-2xl border border-[#E8EAF2] shadow-[0_2px_12px_rgba(37,42,66,0.03)] p-5.5 flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold text-[#777B8C] uppercase tracking-wider mb-2">Recovered Hop Count</p>
+            <p className="text-2xl sm:text-3xl font-bold text-[#252A42] tracking-tight font-mono mb-2">
+              {summary.recovered_hop_count && summary.recovered_hop_count > 0 ? summary.recovered_hop_count : (activeRoute.length > 0 ? activeRoute.length - 1 : 'N/A')}
+            </p>
+            <span className="text-xs text-[#777B8C] font-medium">end-to-end traversal hops</span>
           </div>
-          <p className={`text-xl font-black tracking-tight ${summary.recovery_success ? 'text-emerald-600' : 'text-slate-700'}`}>
-            {summary.recovery_success ? 'Success' : 'Not Required'}
-          </p>
-          <p className="text-xs text-slate-400 mt-1">Trust + Geo Zone application</p>
+          <div className="w-12 h-12 rounded-2xl shrink-0 flex items-center justify-center bg-[#EEF2FF] text-[#5141C9]">
+            <Compass className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#E8EAF2] shadow-[0_2px_12px_rgba(37,42,66,0.03)] p-5.5 flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold text-[#777B8C] uppercase tracking-wider mb-2">Recovery Status</p>
+            <p className={`text-2xl sm:text-3xl font-bold tracking-tight mb-2 ${summary.recovery_success ? 'text-[#0D824B]' : 'text-[#252A42]'}`}>
+              {summary.recovery_success ? 'Success' : 'Not Required'}
+            </p>
+            <span className="text-xs text-[#777B8C] font-medium">Trust + LAR Zone applied</span>
+          </div>
+          <div className={`w-12 h-12 rounded-2xl shrink-0 flex items-center justify-center ${summary.recovery_success ? 'bg-[#E6F7EF] text-[#0D824B]' : 'bg-[#F5F6FC] text-[#777B8C]'}`}>
+            <ShieldCheck className="w-5 h-5" />
+          </div>
         </div>
       </div>
 
       {/* Main Content Area */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         
-        {/* Route Visualization */}
-        <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+        {/* Route Visualization Workbench (2 Cols) */}
+        <div className="lg:col-span-2 bg-white rounded-2xl shadow-[0_2px_12px_rgba(37,42,66,0.03)] border border-[#E8EAF2] overflow-hidden">
+          <div className="px-6 py-5 border-b border-[#E8EAF2] flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="bg-blue-50 border border-blue-100 p-2 rounded-xl">
-                <Network className="w-5 h-5 text-blue-600" />
+              <div className="bg-[#EEF2FF] border border-[#E0E7FF] p-2 rounded-xl">
+                <Network className="w-5 h-5 text-[#5141C9]" />
               </div>
-              <h2 className="text-base font-bold text-slate-800">Route Visualization</h2>
+              <div>
+                <h2 className="text-base font-bold text-[#252A42]">Route Visualization Workbench</h2>
+                <p className="text-xs text-[#777B8C] mt-0.5">Physical graph comparison before and after malicious quarantine</p>
+              </div>
             </div>
-            <div className="hidden sm:flex items-center gap-4 text-xs font-medium text-slate-500">
+            <div className="hidden sm:flex items-center gap-4 text-xs font-semibold text-[#777B8C]">
               <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-slate-400"></span> Normal</div>
-              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Source</div>
-              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Destination</div>
-              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-500"></span> Malicious</div>
+              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#5141C9]"></span> Source</div>
+              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#0D824B]"></span> Destination</div>
+              <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#D92D41]"></span> Malicious</div>
             </div>
           </div>
           
@@ -285,16 +307,16 @@ const RouteRecovery = () => {
                 isRecovered={false}
               />
             ) : (
-              <div className="flex flex-col items-center justify-center h-full min-h-64 bg-slate-50 rounded-xl border border-slate-100 border-dashed p-6 text-center">
+              <div className="flex flex-col items-center justify-center h-full min-h-64 bg-[#F5F6FC] rounded-xl border border-[#E8EAF2] border-dashed p-6 text-center">
                 {isSuccessful ? (
                   <>
-                    <CheckCircle className="w-8 h-8 text-emerald-500 mb-2" />
-                    <p className="text-sm font-semibold text-slate-500">Safe route found after excluding malicious nodes.</p>
+                    <CheckCircle className="w-8 h-8 text-[#0D824B] mb-2" />
+                    <p className="text-sm font-semibold text-[#777B8C]">Safe route found after excluding malicious nodes.</p>
                   </>
                 ) : (
                   <>
-                    <AlertTriangle className="w-8 h-8 text-red-500 mb-2" />
-                    <p className="text-sm font-semibold text-red-600">No safe route available after excluding malicious nodes.</p>
+                    <AlertTriangle className="w-8 h-8 text-[#D92D41] mb-2" />
+                    <p className="text-sm font-semibold text-[#D92D41]">No safe route available after excluding malicious nodes.</p>
                   </>
                 )}
               </div>
@@ -311,51 +333,54 @@ const RouteRecovery = () => {
                 isRecovered={true}
               />
             ) : (
-              <div className="flex flex-col items-center justify-center h-full min-h-64 bg-slate-50 rounded-xl border border-slate-100 border-dashed">
-                <XCircle className="w-8 h-8 text-slate-300 mb-2" />
-                <p className="text-sm font-semibold text-slate-500">Recovered route unavailable</p>
+              <div className="flex flex-col items-center justify-center h-full min-h-64 bg-[#F5F6FC] rounded-xl border border-[#E8EAF2] border-dashed">
+                <XCircle className="w-8 h-8 text-[#777B8C] mb-2" />
+                <p className="text-sm font-semibold text-[#777B8C]">Recovered route unavailable</p>
               </div>
             )}
           </div>
         </div>
 
-        {/* Route Details */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden self-start">
-          <div className="px-6 py-5 border-b border-slate-100 flex items-center gap-3">
-            <div className="bg-slate-50 border border-slate-100 p-2 rounded-xl">
-              <CheckCircle className="w-5 h-5 text-slate-600" />
+        {/* Route Details Panel (1 Col) */}
+        <div className="bg-white rounded-2xl shadow-[0_2px_12px_rgba(37,42,66,0.03)] border border-[#E8EAF2] overflow-hidden self-start">
+          <div className="px-6 py-5 border-b border-[#E8EAF2] flex items-center gap-3">
+            <div className="bg-[#EEF2FF] border border-[#E0E7FF] p-2 rounded-xl">
+              <CheckCircle className="w-5 h-5 text-[#5141C9]" />
             </div>
-            <h2 className="text-base font-bold text-slate-800">Route Details</h2>
+            <div>
+              <h2 className="text-base font-bold text-[#252A42]">Route Telemetry</h2>
+              <p className="text-xs text-[#777B8C] mt-0.5">Hop breakdown & protocol parameters</p>
+            </div>
           </div>
           
           <div className="p-6 space-y-6">
             <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Routing Protocol</p>
-              <p className="text-sm font-semibold text-slate-800">AODV (with Geographic Request Zone)</p>
+              <p className="text-xs font-semibold text-[#777B8C] uppercase tracking-wider mb-1">Routing Protocol</p>
+              <p className="text-sm font-bold text-[#252A42]">AODV (with Geographic Request Zone)</p>
             </div>
 
             <div className="space-y-4">
               <div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Original Route</p>
-                <div className="bg-slate-50 rounded-lg p-3 text-sm font-medium text-slate-700 flex items-center flex-wrap gap-2">
+                <p className="text-xs font-semibold text-[#777B8C] uppercase tracking-wider mb-1.5">Original Route Path</p>
+                <div className="bg-[#F5F6FC] border border-[#E8EAF2] rounded-xl p-3 text-sm font-medium text-[#252A42] flex items-center flex-wrap gap-2">
                   {originalRoute.length > 0 ? originalRoute.map((node, i) => (
                     <React.Fragment key={i}>
-                      <span>{node}</span>
-                      {i < originalRoute.length - 1 && <ArrowRight className="w-3.5 h-3.5 text-slate-400" />}
+                      <span className="font-semibold font-mono">Node {node}</span>
+                      {i < originalRoute.length - 1 && <ArrowRight className="w-3.5 h-3.5 text-[#777B8C]" />}
                     </React.Fragment>
                   )) : (
-                    <span className="text-slate-400">Unavailable</span>
+                    <span className="text-[#777B8C]">Unavailable</span>
                   )}
                 </div>
               </div>
 
               <div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Recovered Route</p>
-                <div className={`rounded-lg p-3 text-sm font-medium flex items-center flex-wrap gap-2 ${activeRoute.length > 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-50 text-slate-500'}`}>
+                <p className="text-xs font-semibold text-[#777B8C] uppercase tracking-wider mb-1.5">Recovered Safe Route Path</p>
+                <div className={`rounded-xl p-3 text-sm font-medium flex items-center flex-wrap gap-2 border ${activeRoute.length > 0 ? 'bg-[#E6F7EF] text-[#0D824B] border-[#B7EBD0]' : 'bg-[#F5F6FC] text-[#777B8C] border-[#E8EAF2]'}`}>
                   {activeRoute.length > 0 ? activeRoute.map((node, i) => (
                     <React.Fragment key={i}>
-                      <span>{node}</span>
-                      {i < activeRoute.length - 1 && <ArrowRight className="w-3.5 h-3.5 text-emerald-500" />}
+                      <span className="font-semibold font-mono">Node {node}</span>
+                      {i < activeRoute.length - 1 && <ArrowRight className="w-3.5 h-3.5 text-[#0D824B]" />}
                     </React.Fragment>
                   )) : (
                     <span>Unavailable</span>
@@ -364,28 +389,28 @@ const RouteRecovery = () => {
               </div>
             </div>
 
-            <div className="pt-4 border-t border-slate-100 space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-slate-500 font-medium">Recovered Hop Count</span>
-                <span className="text-sm font-bold text-slate-800">
+            <div className="pt-4 border-t border-[#E8EAF2] space-y-3.5">
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-[#777B8C] font-medium">Recovered Hop Count</span>
+                <span className="font-bold text-[#252A42] font-mono">
                   {summary.recovered_hop_count && summary.recovered_hop_count > 0 ? summary.recovered_hop_count : (activeRoute.length > 0 ? activeRoute.length - 1 : 'N/A')}
                 </span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-slate-500 font-medium">Malicious Nodes</span>
-                <span className="text-sm font-bold text-red-600">
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-[#777B8C] font-medium">Malicious Nodes Excluded</span>
+                <span className="font-bold text-[#D92D41] font-mono">
                   {routeData?.maliciousNodes?.length ? routeData.maliciousNodes.join(', ') : 'None'}
                 </span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-slate-500 font-medium">Restricted Nodes</span>
-                <span className="text-sm font-bold text-amber-600">
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-[#777B8C] font-medium">Restricted Nodes</span>
+                <span className="font-bold text-[#B45309] font-mono">
                   {restrictedNodes.length > 0 ? restrictedNodes.length : 0}
                 </span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm text-slate-500 font-medium">Geographic Request Zone</span>
-                <span className="text-sm font-bold text-slate-800">
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-[#777B8C] font-medium">Geographic Request Zone</span>
+                <span className="font-bold text-[#0D824B]">
                   {summary.routing_method?.includes('Geographic') || summary.routing_method?.includes('LAR') ? 'Enabled' : 'Unavailable'}
                 </span>
               </div>

@@ -121,7 +121,7 @@ def check_physical_paths(topo_file, src_node, dst_node, mal_nodes):
     return path_exists, safe_path_exists
 
 
-def parse_route(tr_file, nNodes, sourceNode=0, destNode=None, run_id="", maliciousNodes=None, topo_file=""):
+def parse_route(tr_file, nNodes, sourceNode=0, destNode=None, run_id="", maliciousNodes=None, topo_file="", mode="safe"):
     src_node  = sourceNode
     dst_node  = destNode if destNode is not None else nNodes - 1
     src_ip    = f"10.1.1.{src_node + 1}"
@@ -196,6 +196,44 @@ def parse_route(tr_file, nNodes, sourceNode=0, destNode=None, run_id="", malicio
 
     if not path_counts:
         return _unavailable(get_diagnostic_note())
+
+    if mode == "attack":
+        # Attack route discovery: extract the route traversed by packets under attack.
+        # Prefer paths that passed through or ended at a malicious node.
+        unsafe_paths = [(k, v) for k, v in path_counts.items() if any(n in mal_set for n in k[0]) and len(k[0]) >= 2]
+        if not unsafe_paths:
+            unsafe_paths = [(k, v) for k, v in path_counts.items() if len(k[0]) >= 2]
+        if not unsafe_paths:
+            unsafe_paths = list(path_counts.items())
+
+        if unsafe_paths:
+            (best_path, best_reached), _ = sorted(unsafe_paths, key=lambda x: (x[1], len(x[0][0])), reverse=True)[0]
+        else:
+            return _unavailable("No attack route found in trace")
+
+        final_path = []
+        for i, node in enumerate(best_path):
+            final_path.append({
+                'node_id': node,
+                'time': 2.0 + (i * 0.1),
+                'ip': f"10.1.1.{node + 1}"
+            })
+
+        has_mal = any(n in mal_set for n in best_path)
+        note = f"Attack path intercepted by malicious node(s) {', '.join(map(str, [n for n in best_path if n in mal_set]))}" if has_mal else ""
+
+        return {
+            "run_id": run_id,
+            "source_node": src_node,
+            "destination_node": dst_node,
+            "protocol": "AODV",
+            "route_available": True,
+            "destination_reached": best_reached,
+            "hops": final_path,
+            "hop_count": len(final_path) - 1 if len(final_path) >= 2 else 0,
+            "note": note,
+            "nNodes": nNodes,
+        }
 
     def is_safe(path):
         return not mal_set or not any(n in mal_set for n in path)
@@ -357,8 +395,9 @@ def main():
     mal_arg    = sys.argv[7] if len(sys.argv) > 7 else ""
     malicious_nodes = [int(x) for x in mal_arg.split(",") if x.strip()] if mal_arg else []
     topo_file  = sys.argv[8] if len(sys.argv) > 8 else ""
+    mode       = sys.argv[9] if len(sys.argv) > 9 else "safe"
 
-    result = parse_route(tr_file, nNodes, sourceNode, destNode, run_id, maliciousNodes=malicious_nodes, topo_file=topo_file)
+    result = parse_route(tr_file, nNodes, sourceNode, destNode, run_id, maliciousNodes=malicious_nodes, topo_file=topo_file, mode=mode)
 
     with open(out_file, "w") as f:
         json.dump(result, f, indent=2)

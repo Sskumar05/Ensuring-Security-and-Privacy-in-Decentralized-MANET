@@ -6,8 +6,8 @@ import numpy as np
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
-from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
+import joblib
 
 import sys
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -20,7 +20,7 @@ class TrustLSTM(nn.Module):
         self.fc1 = nn.Linear(hidden_size, 16)
         self.relu = nn.ReLU()
         self.fc2 = nn.Linear(16, 1)
-        self.sigmoid = nn.Sigmoid()
+        # Sigmoid removed to return raw logits, matching operational LSTM / BCEWithLogitsLoss
         
     def forward(self, x):
         out, _ = self.lstm(x)
@@ -28,7 +28,6 @@ class TrustLSTM(nn.Module):
         out = self.fc1(out)
         out = self.relu(out)
         out = self.fc2(out)
-        out = self.sigmoid(out)
         return out
 
 def create_sequences(data, labels, seq_length):
@@ -40,7 +39,7 @@ def create_sequences(data, labels, seq_length):
         ys.append(y)
     return np.array(xs), np.array(ys)
 
-def process_dataset(dataset_path, run_id_val="current_run"):
+def process_dataset(dataset_path, run_id_val="current_run", train_ratio=0.8):
     if not os.path.exists(dataset_path):
         raise FileNotFoundError(f"Dataset not found at {dataset_path}")
 
@@ -54,32 +53,79 @@ def process_dataset(dataset_path, run_id_val="current_run"):
     df['rx_rate'] = df.groupby(['run_id', 'node'])['rx'].diff().fillna(0).clip(lower=0)
     df['fw_rate'] = df.groupby(['run_id', 'node'])['fw'].diff().fillna(0).clip(lower=0)
     df['drop_rate'] = df.groupby(['run_id', 'node'])['drop'].diff().fillna(0).clip(lower=0)
-    df['fw_ratio'] = df['fw_rate'] / (df['rx_rate'] + 1e-5)
+    df['fw_ratio'] = df['fw_rate'] / df['rx_rate'].clip(lower=1.0)
     
     features = ['rx_rate', 'fw_rate', 'drop_rate', 'fw_ratio']
+
+    # Load existing StandardScaler artifact (fitted during LSTM training)
+    BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    scaler_path = os.path.join(BASE_DIR, "lstm_scaler.pkl")
+    if not os.path.exists(scaler_path):
+        if os.path.exists("lstm_scaler.pkl"):
+            scaler_path = "lstm_scaler.pkl"
+        else:
+            raise FileNotFoundError(f"Pretrained LSTM scaler not found at {scaler_path}")
+
+    scaler = joblib.load(scaler_path)
+
+    # Apply scaling to feature matrix before sequence construction
+    df[features] = scaler.transform(df[features].values)
     
+    # Chronological Split: 80% train / 20% eval per node to prevent temporal data leakage
     SEQ_LENGTH = 5
-    X_list, y_list, node_list = [], [] , []
+    TRAIN_RATIO = train_ratio
+    X_train_list, y_train_list, nodes_train_list = [], [], []
+    X_eval_list, y_eval_list, nodes_eval_list = [], [], []
     
     for run_id in df['run_id'].unique():
         run_df = df[df['run_id'] == run_id]
         for node in run_df['node'].unique():
-            node_df = run_df[run_df['node'] == node]
-            if len(node_df) >= SEQ_LENGTH:
-                X_seq, y_seq = create_sequences(
-                    node_df[features].values,
-                    node_df['label'].values,
+            node_df = run_df[run_df['node'] == node].sort_values(by='time')
+            n_obs = len(node_df)
+            
+            if n_obs < SEQ_LENGTH:
+                print(f"[FL] Node {node} in run {run_id} excluded: total observations ({n_obs}) < SEQ_LENGTH ({SEQ_LENGTH})")
+                continue
+                
+            split_idx = int(n_obs * TRAIN_RATIO)
+            train_segment = node_df.iloc[:split_idx]
+            eval_segment = node_df.iloc[split_idx:]
+            
+            # Construct training sequences independently from earlier chronological segment
+            if len(train_segment) >= SEQ_LENGTH:
+                X_tr, y_tr = create_sequences(
+                    train_segment[features].values,
+                    train_segment['label'].values,
                     SEQ_LENGTH
                 )
-                X_list.append(X_seq)
-                y_list.append(y_seq)
-                node_list.extend([node] * len(y_seq))
+                X_train_list.append(X_tr)
+                y_train_list.append(y_tr)
+                nodes_train_list.extend([node] * len(y_tr))
+            else:
+                print(f"[FL] Node {node} in run {run_id} has insufficient training observations ({len(train_segment)} < {SEQ_LENGTH}). Excluded from training set.")
                 
-    X = np.vstack(X_list)
-    y = np.concatenate(y_list)
-    nodes = np.array(node_list)
+            # Construct evaluation sequences independently from later chronological segment
+            if len(eval_segment) >= SEQ_LENGTH:
+                X_ev, y_ev = create_sequences(
+                    eval_segment[features].values,
+                    eval_segment['label'].values,
+                    SEQ_LENGTH
+                )
+                X_eval_list.append(X_ev)
+                y_eval_list.append(y_ev)
+                nodes_eval_list.extend([node] * len(y_ev))
+            else:
+                print(f"[FL] Node {node} in run {run_id} has insufficient evaluation observations ({len(eval_segment)} < {SEQ_LENGTH}). Excluded from evaluation set.")
+                
+    X_train = np.vstack(X_train_list) if X_train_list else np.empty((0, SEQ_LENGTH, len(features)), dtype=np.float32)
+    y_train = np.concatenate(y_train_list) if y_train_list else np.empty((0,), dtype=np.float32)
+    nodes_train = np.array(nodes_train_list)
     
-    return X, y, nodes, len(features)
+    X_eval = np.vstack(X_eval_list) if X_eval_list else np.empty((0, SEQ_LENGTH, len(features)), dtype=np.float32)
+    y_eval = np.concatenate(y_eval_list) if y_eval_list else np.empty((0,), dtype=np.float32)
+    nodes_eval = np.array(nodes_eval_list)
+    
+    return X_train, y_train, nodes_train, X_eval, y_eval, nodes_eval, len(features)
 
 def train_client(global_model_state, X_local, y_local, epochs, lr, input_size):
     # Initialize local model with global parameters
@@ -87,7 +133,7 @@ def train_client(global_model_state, X_local, y_local, epochs, lr, input_size):
     local_model.load_state_dict(global_model_state)
     local_model.train()
     
-    criterion = nn.BCELoss()
+    criterion = nn.BCEWithLogitsLoss()
     optimizer = torch.optim.Adam(local_model.parameters(), lr=lr)
     
     X_t = torch.FloatTensor(X_local)
@@ -113,8 +159,9 @@ def train_client(global_model_state, X_local, y_local, epochs, lr, input_size):
     # Calculate local accuracy
     local_model.eval()
     with torch.no_grad():
-        preds = local_model(X_t)
-        predicted_classes = (preds > 0.5).float()
+        logits = local_model(X_t)
+        probs = torch.sigmoid(logits)
+        predicted_classes = (probs > 0.5).float()
         accuracy = (predicted_classes == y_t).sum().item() / len(y_t)
         
     return local_model.state_dict(), avg_loss, accuracy
@@ -124,14 +171,15 @@ def evaluate_model(model_state, X_eval, y_eval, input_size):
     model.load_state_dict(model_state)
     model.eval()
     
-    criterion = nn.BCELoss()
+    criterion = nn.BCEWithLogitsLoss()
     X_t = torch.FloatTensor(X_eval)
     y_t = torch.FloatTensor(y_eval).view(-1, 1)
     
     with torch.no_grad():
-        preds = model(X_t)
-        loss = criterion(preds, y_t).item()
-        predicted_classes = (preds > 0.5).float()
+        logits = model(X_t)
+        loss = criterion(logits, y_t).item()
+        probs = torch.sigmoid(logits)
+        predicted_classes = (probs > 0.5).float()
         accuracy = (predicted_classes == y_t).sum().item() / len(y_t)
         
     return loss, accuracy
@@ -156,7 +204,7 @@ def run_federated_learning(trace_csv_path, fl_output_dir, num_clients=3, num_rou
     LEARNING_RATE = 0.01
     
     print(f"[FL] Starting Simulated Federated Learning for run: {run_id}")
-    X, y, nodes, input_size = process_dataset(trace_csv_path, run_id)
+    X_train, y_train, nodes_train, X_eval, y_eval, nodes_eval, input_size = process_dataset(trace_csv_path, run_id)
     
     metrics = {
         "status": "completed",
@@ -165,19 +213,14 @@ def run_federated_learning(trace_csv_path, fl_output_dir, num_clients=3, num_rou
         "rounds": []
     }
     
-    if len(X) == 0:
-        print("[FL] Insufficient samples in the trace to run Federated Learning.")
+    if len(X_train) == 0 or len(X_eval) == 0:
+        print(f"[FL] Insufficient samples in the trace to run Federated Learning (train={len(X_train)}, eval={len(X_eval)}).")
         metrics["status"] = "failed"
-        metrics["reason"] = "Insufficient samples to form sequences."
+        metrics["reason"] = f"Insufficient chronological samples to form sequences (train={len(X_train)}, eval={len(X_eval)})."
         os.makedirs(fl_output_dir, exist_ok=True)
         with open(os.path.join(fl_output_dir, "fl_metrics.json"), "w") as f:
             json.dump(metrics, f, indent=4)
         return metrics
-    
-    # Create deterministic holdout set for global evaluation
-    X_train, X_eval, y_train, y_eval, nodes_train, _ = train_test_split(
-        X, y, nodes, test_size=0.2, random_state=42, stratify=y
-    )
     
     print(f"[FL] Total global training samples: {len(X_train)}")
     print(f"[FL] Total holdout evaluation samples: {len(X_eval)}")
