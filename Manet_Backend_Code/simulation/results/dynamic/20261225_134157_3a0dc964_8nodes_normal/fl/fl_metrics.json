@@ -1,0 +1,132 @@
+{
+    "status": "completed",
+    "num_clients": 3,
+    "num_rounds": 5,
+    "rounds": [
+        {
+            "round": 1,
+            "global_loss": 1.9073486328125e-06,
+            "global_accuracy": 1.0,
+            "clients": [
+                {
+                    "client_id": 0,
+                    "samples": 345,
+                    "local_loss": 0.1055608901833142,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 1,
+                    "samples": 345,
+                    "local_loss": 0.11248815221772407,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 2,
+                    "samples": 230,
+                    "local_loss": 0.17561804296231762,
+                    "local_accuracy": 1.0
+                }
+            ]
+        },
+        {
+            "round": 2,
+            "global_loss": 0.0,
+            "global_accuracy": 1.0,
+            "clients": [
+                {
+                    "client_id": 0,
+                    "samples": 345,
+                    "local_loss": 2.573836933482777e-07,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 1,
+                    "samples": 345,
+                    "local_loss": 3.440813584761186e-07,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 2,
+                    "samples": 230,
+                    "local_loss": 4.271666208902995e-07,
+                    "local_accuracy": 1.0
+                }
+            ]
+        },
+        {
+            "round": 3,
+            "global_loss": 0.0,
+            "global_accuracy": 1.0,
+            "clients": [
+                {
+                    "client_id": 0,
+                    "samples": 345,
+                    "local_loss": 0.0,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 1,
+                    "samples": 345,
+                    "local_loss": 0.0,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 2,
+                    "samples": 230,
+                    "local_loss": 0.0,
+                    "local_accuracy": 1.0
+                }
+            ]
+        },
+        {
+            "round": 4,
+            "global_loss": 0.0,
+            "global_accuracy": 1.0,
+            "clients": [
+                {
+                    "client_id": 0,
+                    "samples": 345,
+                    "local_loss": 0.0,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 1,
+                    "samples": 345,
+                    "local_loss": 0.0,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 2,
+                    "samples": 230,
+                    "local_loss": 0.0,
+                    "local_accuracy": 1.0
+                }
+            ]
+        },
+        {
+            "round": 5,
+            "global_loss": 0.0,
+            "global_accuracy": 1.0,
+            "clients": [
+                {
+                    "client_id": 0,
+                    "samples": 345,
+                    "local_loss": 0.0,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 1,
+                    "samples": 345,
+                    "local_loss": 0.0,
+                    "local_accuracy": 1.0
+                },
+                {
+                    "client_id": 2,
+                    "samples": 230,
+                    "local_loss": 0.0,
+                    "local_accuracy": 1.0
+                }
+            ]
+        }
+    ]
+}
